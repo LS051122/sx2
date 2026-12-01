@@ -1,0 +1,18 @@
+# Dependencies and build output
+**/node_modules/
+**/dist/
+
+# Local npm cache used during development
+.npm-cache/
+
+# Environment-specific files
+.env.local
+.env.*.local
+
+# IDE files
+.vscode/*
+!.vscode/extensions.json
+.idea/
+
+# Logs
+*.log
