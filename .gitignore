@@ -1,10 +1,22 @@
-/backend/target/
+# Dependencies and build output
+**/node_modules/
+**/dist/
 /后端/target/
-/.idea/
-/backend/.idea/
-/后端/.idea/
-*.iml
-*.log
+
+# Local npm cache used during development
+.npm-cache/
+
+# Environment-specific files
 .env
 .env.local
+.env.*.local
 application-local-private.yml
+
+# IDE files
+.vscode/*
+!.vscode/extensions.json
+.idea/
+*.iml
+
+# Logs
+*.log

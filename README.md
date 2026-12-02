@@ -1,8 +1,27 @@
 # 智慧农业综合管理平台
 
-模块二后端使用 JDK 17、Maven 3.8+、Spring Boot 3、MyBatis-Plus 和 MySQL 8.0。
+第五组前后端协同开发实训项目。
+
+## 项目目录
+
+| 目录 | 内容 |
+| --- | --- |
+| `frontend/` | Vue 3 / Vite 前端工程 |
+| `后端/` | Spring Boot 后端工程 |
+| `doc/` | 模块一需求与接口契约、模块二工程化与协作规范 |
+
+## 启动前端
+
+在仓库根目录执行以下命令，前端默认运行在 `http://localhost:5173`。
+
+```powershell
+npm --prefix frontend ci
+npm --prefix frontend run dev
+```
 
 ## 启动后端
+
+模块二后端使用 JDK 17、Maven 3.8+、Spring Boot 3、MyBatis-Plus 和 MySQL 8.0。
 
 在仓库根目录执行以下命令。先用 `mvn -v` 确认 Maven 使用的是 JDK 17。
 
@@ -54,4 +73,6 @@ Java 源码位于 `后端/src/main/java/com/agri`。
 | `common` | 通用响应结构 |
 | `config` | Web 和跨域配置 |
 
-应用配置位于 `后端/src/main/resources`，自动检查位于 `后端/src/test/java`。分支模型和提交规则见 [Git 协作规范](doc/module2-git-workflow.md)。
+应用配置位于 `后端/src/main/resources`，自动检查位于 `后端/src/test/java`。
+
+开发约定见 [模块二工程化与版本协作规范](doc/模块二-工程化与版本协作规范.md) 和 [后端分支协作说明](doc/module2-git-workflow.md)。
