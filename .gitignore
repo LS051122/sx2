@@ -1,0 +1,10 @@
+/backend/target/
+/后端/target/
+/.idea/
+/backend/.idea/
+/后端/.idea/
+*.iml
+*.log
+.env
+.env.local
+application-local-private.yml
