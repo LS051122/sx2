@@ -7,6 +7,10 @@ public record ApiResponse<T>(int code, String message, T data) {
     }
 
     public static ApiResponse<Void> unavailable() {
-        return new ApiResponse<>(503, "数据库暂不可用", null);
+        return failure(503, "数据库暂不可用");
+    }
+
+    public static ApiResponse<Void> failure(int code, String message) {
+        return new ApiResponse<>(code, message, null);
     }
 }
