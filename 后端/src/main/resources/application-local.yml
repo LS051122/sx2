@@ -1,9 +1,0 @@
-spring:
-  sql:
-    init:
-      mode: always
-  datasource:
-    url: jdbc:h2:mem:smart_agri;MODE=MySQL;DB_CLOSE_DELAY=-1
-    driver-class-name: org.h2.Driver
-    username: sa
-    password: ""

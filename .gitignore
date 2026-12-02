@@ -1,7 +1,6 @@
 # Dependencies and build output
 **/node_modules/
 **/dist/
-/后端/target/
 
 # Local npm cache used during development
 .npm-cache/
@@ -20,3 +19,7 @@ application-local-private.yml
 
 # Logs
 *.log
+
+# Backend build output and local verification data
+/backend/target/
+/backend/.local/
