@@ -16,3 +16,7 @@
 
 # Logs
 *.log
+
+# Backend build output and local verification data
+/backend/target/
+/backend/.local/
