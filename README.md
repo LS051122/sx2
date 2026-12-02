@@ -41,5 +41,6 @@ npm run dev
 前端开发服务器是 `http://localhost:5173`，也保留局域网监听。`/api` 请求通过 IPv4 回环地址代理至 `http://localhost:8080`。演示配置根据代理转发的来源地址限制接口为本机访问。
 
 - [模块二工程化与版本协作规范](doc/模块二-工程化与版本协作规范.md)
+- [后端分支协作说明](doc/module2-git-workflow.md)
 - [模块三数据库设计与接口实现](doc/模块三-数据库设计与接口实现.md)
 - [模块三 Apifox 接口自测记录](doc/模块三-Apifox接口自测记录.md)
