@@ -1,0 +1,118 @@
+/* ==========================================================================
+   Design System Tokens — Derived strictly from DESIGN.md
+   Near-white canvas (#fbfbfb), deep teal-navy ink (#0b2833),
+   graphite committed action (#252525), rationed teal accent (#016a71),
+   editorial serif (Newsreader / Noto Serif SC) + calm grotesk (Inter).
+   ========================================================================== */
+
+:root {
+  /* Colors */
+  --ds-primary: #252525;
+  --ds-on-primary: #fbfbfb;
+  --ds-canvas: #fbfbfb;
+  --ds-surface: #ffffff;
+  --ds-surface-subtle: #f3f3f3;
+  --ds-surface-tonal: #ebebeb;
+  --ds-toggle-track: #eef1f1;
+
+  --ds-ink: #0b2833;
+  --ds-ink-muted: #475d65;
+  --ds-ink-subtle: #839297;
+  --ds-ink-deep: #15171b;
+
+  --ds-hairline: #d7dbdd;
+  --ds-hairline-soft: #eaeced;
+
+  --ds-accent: #016a71;
+  --ds-accent-bright: #32b8c6;
+  --ds-accent-tint: #dbeaea;
+
+  --ds-disabled: #929292;
+  --ds-positive: #016b1d;
+  --ds-positive-tint: #e6f3ea;
+  --ds-negative: #a23544;
+  --ds-negative-tint: #f8eaec;
+  --ds-warning: #7c5812;
+  --ds-warning-tint: #f7f0df;
+
+  /* Subtle teal corner tint (reads as a tint, never a visible gradient) */
+  --ds-teal-glow: radial-gradient(circle at 100% 0%, rgba(61, 149, 149, 0.1), transparent 62%);
+
+  /* Typography Families */
+  --ds-font-sans: 'Inter', 'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', system-ui, -apple-system, sans-serif;
+  --ds-font-serif: 'Newsreader', 'Noto Serif SC', 'Songti SC', 'SimSun', Georgia, serif;
+  --ds-font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+
+  /* Border Radius Scale */
+  --ds-radius-none: 0px;
+  --ds-radius-xs: 4px;
+  --ds-radius-sm: 6px;
+  --ds-radius-md: 8px;
+  --ds-radius-lg: 12px;
+  --ds-radius-xl: 16px;
+  --ds-radius-composer: 20px;
+  --ds-radius-frame: 24px;
+  --ds-radius-panel: 32px;
+  --ds-radius-band: 48px;
+  --ds-radius-full: 9999px;
+
+  /* Spacing Scale (8px rhythm) */
+  --ds-space-xxs: 2px;
+  --ds-space-xs: 4px;
+  --ds-space-sm: 8px;
+  --ds-space-md: 12px;
+  --ds-space-lg: 16px;
+  --ds-space-xl: 24px;
+  --ds-space-xxl: 32px;
+  --ds-space-section: 128px;
+
+  /* Elevation & Depth */
+  --ds-shadow-1: 0 1px 2px rgba(0, 0, 0, 0.05);
+  --ds-shadow-2: 0 4px 16px rgba(11, 40, 51, 0.06), 0 1px 2px rgba(11, 40, 51, 0.04);
+  --ds-shadow-3: 0 10px 15px -3px rgba(0, 0, 0, 0.1), 0 4px 6px -4px rgba(0, 0, 0, 0.06);
+
+  /* Semantic aliases used by page-level components */
+  --ds-ink-primary: var(--ds-ink);
+  --ds-ink-secondary: var(--ds-ink-muted);
+  --ds-ink-tertiary: var(--ds-ink-subtle);
+  --ds-accent-teal: var(--ds-accent);
+  --ds-accent-teal-soft: var(--ds-accent-tint);
+  --ds-accent-teal-border: var(--ds-accent-bright);
+  --ds-surface-muted: var(--ds-surface-subtle);
+  --ds-primary-hover: #3a3a3a;
+  --ds-shadow-sm: var(--ds-shadow-1);
+  --ds-shadow-md: var(--ds-shadow-2);
+}
+
+/* Custom Element Plus popper override matching DESIGN.md */
+.ds-select-popper.el-popper {
+  --el-bg-color-overlay: var(--ds-surface);
+  --el-border-color-light: var(--ds-hairline);
+  --el-fill-color-light: var(--ds-surface-subtle);
+  --el-text-color-regular: var(--ds-ink);
+  --el-color-primary: var(--ds-accent);
+  border-radius: var(--ds-radius-lg) !important;
+  border: 1px solid var(--ds-hairline) !important;
+  box-shadow: var(--ds-shadow-2) !important;
+  font-family: var(--ds-font-sans);
+}
+
+.ds-select-popper .el-select-dropdown__item {
+  border-radius: var(--ds-radius-sm);
+  margin: 2px 6px;
+  padding: 0 10px;
+  height: 32px;
+  line-height: 32px;
+  font-size: 13px;
+  color: var(--ds-ink);
+}
+
+.ds-select-popper .el-select-dropdown__item.is-selected {
+  color: var(--ds-accent);
+  font-weight: 500;
+  background: var(--ds-accent-tint);
+}
+
+.ds-select-popper .el-select-dropdown__item.is-hovering {
+  background: var(--ds-surface-subtle);
+}

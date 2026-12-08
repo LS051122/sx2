@@ -76,6 +76,11 @@ async function refresh() {
   }
 }
 
+function selectMetric(code: string) {
+  metric.value = code
+  applyHistory()
+}
+
 function applyHistory() {
   if (!deviceId.value || !metric.value) return
   try {
@@ -136,54 +141,292 @@ onUnmounted(() => { clearInterval(timer); historyGeneration++; liveGeneration++ 
 </script>
 
 <template>
-  <header class="page-heading"><div><h1>环境监测</h1><p>查看设备的最新采集值与历史曲线。</p></div></header>
-  <section class="panel section-card monitor-live">
-    <header class="section-heading">
-      <div><h2>最新指标</h2><p v-if="updated">刷新于 {{ updated }}{{ liveError ? ' · 更新失败' : '' }}</p></div>
-      <div v-if="currentDevice" class="button-row">
-        <el-tag v-if="String(currentDevice.code).toUpperCase().startsWith('SIM-')" type="info">模拟设备</el-tag>
+  <div class="monitor-view">
+    <header class="page-heading">
+      <div>
+        <h1>环境监测</h1>
+        <p>查看传感设备的实时采集读数、数据质量与历史变化曲线。</p>
+      </div>
+      <div v-if="currentDevice" class="monitor-device-meta">
+        <span v-if="String(currentDevice.code).toUpperCase().startsWith('SIM-')" class="monitor-sim-badge">
+          模拟设备
+        </span>
         <el-tag :type="tone(currentDevice.onlineStatus)">{{ display(currentDevice.onlineStatus) }}</el-tag>
+        <span v-if="updated" class="monitor-updated">
+          刷新于 {{ updated }}{{ liveError ? ' · 更新失败' : '' }}
+        </span>
       </div>
     </header>
-    <div class="filters compact">
-      <el-select v-model="deviceId" placeholder="选择设备" filterable :loading="catalogLoading" aria-label="监测设备">
-        <el-option v-for="device in devices" :key="String(device.id)"
-          :label="`${device.name} · ${device.code}`" :value="Number(device.id)" />
-      </el-select>
-      <el-button :disabled="!deviceId" :loading="liveLoading" @click="refresh">刷新指标</el-button>
-    </div>
-    <p v-if="catalogError" class="status-message error" role="alert">{{ catalogError }} <el-button link @click="loadDevices">重试</el-button></p>
-    <p v-if="liveError" class="status-message error" role="alert">{{ liveError }}</p>
-    <div v-if="!readings.length" class="empty-state short">{{ currentDevice ? '此设备未配置监测指标' : '请先选择有监测指标的设备' }}</div>
-    <div v-else class="stat-grid">
-      <div v-for="{ code, reading } in readings" :key="code" class="stat-card">
-        <h3>{{ labels[code] }}</h3>
-        <div><strong>{{ display(reading?.value) }}</strong><span>{{ metricUnits[code] }}</span></div>
-        <el-tag :type="tone(reading?.quality)">{{ reading ? display(reading.quality) : '缺测' }}</el-tag>
-        <p>{{ reading ? display(reading.collectedAt) : '暂无采集时间' }}</p>
+
+    <section class="panel section-card monitor-live">
+      <header class="section-heading">
+        <div>
+          <h2>最新指标</h2>
+          <p>每 15 秒自动同步最新读数，点击指标卡片可快速切换下方历史曲线。</p>
+        </div>
+        <div class="monitor-device-bar">
+          <el-select
+            v-model="deviceId"
+            class="monitor-device-select"
+            popper-class="ds-select-popper"
+            placeholder="选择设备"
+            filterable
+            :loading="catalogLoading"
+            aria-label="监测设备"
+          >
+            <el-option
+              v-for="device in devices"
+              :key="String(device.id)"
+              :label="`${device.name} · ${device.code}`"
+              :value="Number(device.id)"
+            />
+          </el-select>
+          <el-button :disabled="!deviceId" :loading="liveLoading" @click="refresh">刷新指标</el-button>
+        </div>
+      </header>
+
+      <p v-if="catalogError" class="status-message error" role="alert">
+        {{ catalogError }} <el-button link @click="loadDevices">重试</el-button>
+      </p>
+      <p v-if="liveError" class="status-message error" role="alert">{{ liveError }}</p>
+
+      <div v-if="!readings.length" class="empty-state short">
+        {{ currentDevice ? '此设备未配置监测指标' : '请先选择有监测指标的设备' }}
       </div>
-    </div>
-  </section>
-  <section class="panel section-card monitor-history">
-    <header class="section-heading"><div><h2>历史曲线</h2><p>最多查询 31 天，曲线绘制当前页的有效数据。</p></div></header>
-    <form class="filters compact" @submit.prevent="applyHistory">
-      <el-select v-model="metric" :disabled="!metrics.length" placeholder="选择指标" aria-label="历史指标">
-        <el-option v-for="code in metrics" :key="code" :label="labels[code]" :value="code" />
-      </el-select>
-      <TimeRange v-model:start="range.startTime" v-model:end="range.endTime" />
-      <el-button type="primary" native-type="submit" :disabled="!metric" :loading="historyLoading">查询</el-button>
-    </form>
-    <p v-if="historyError" class="status-message error" role="alert">{{ historyError }}</p>
-    <TrendChart :points="points" :label="labels[submitted?.code ?? ''] ?? ''" :unit="metricUnits[submitted?.code ?? ''] ?? ''" :gap-seconds="90" />
-    <el-table v-loading="historyLoading" :data="records" empty-text="暂无采集记录" stripe>
-      <el-table-column label="采集时间" min-width="175"><template #default="{ row }">{{ display(row.collectedAt) }}</template></el-table-column>
-      <el-table-column label="数值"><template #default="{ row }">{{ display(row.value) }}</template></el-table-column>
-      <el-table-column prop="unit" label="单位" />
-      <el-table-column label="质量"><template #default="{ row }"><el-tag :type="tone(row.quality)">{{ display(row.quality) }}</el-tag></template></el-table-column>
-    </el-table>
-    <div class="pagination">
-      <el-pagination v-model:current-page="current" v-model:page-size="size" :page-sizes="[10, 20, 50, 100]"
-        :total="total" layout="total, sizes, prev, pager, next" @current-change="loadHistory" @size-change="current = 1; loadHistory()" />
-    </div>
-  </section>
+      <div v-else class="monitor-kpi-grid">
+        <button
+          v-for="{ code, reading } in readings"
+          :key="code"
+          type="button"
+          class="monitor-kpi-card"
+          :class="{ active: metric === code }"
+          @click="selectMetric(code)"
+        >
+          <div class="kpi-top">
+            <span class="kpi-label">{{ labels[code] }}</span>
+            <el-tag :type="tone(reading?.quality)">{{ reading ? display(reading.quality) : '缺测' }}</el-tag>
+          </div>
+          <div class="kpi-value-row">
+            <strong>{{ display(reading?.value) }}</strong>
+            <span>{{ metricUnits[code] }}</span>
+          </div>
+          <p class="kpi-time">{{ reading ? display(reading.collectedAt) : '暂无采集时间' }}</p>
+        </button>
+      </div>
+    </section>
+
+    <section class="panel section-card monitor-history">
+      <header class="section-heading">
+        <div>
+          <h2>历史曲线与明细</h2>
+          <p>单次最多查询 31 天，上方曲线绘制当前分页内的有效数据点。</p>
+        </div>
+      </header>
+
+      <form class="filters compact monitor-history-filters" @submit.prevent="applyHistory">
+        <el-select
+          v-model="metric"
+          popper-class="ds-select-popper"
+          :disabled="!metrics.length"
+          placeholder="选择指标"
+          aria-label="历史指标"
+        >
+          <el-option v-for="code in metrics" :key="code" :label="labels[code]" :value="code" />
+        </el-select>
+        <TimeRange v-model:start="range.startTime" v-model:end="range.endTime" />
+        <el-button type="primary" native-type="submit" :disabled="!metric" :loading="historyLoading">
+          查询
+        </el-button>
+      </form>
+
+      <p v-if="historyError" class="status-message error" role="alert">{{ historyError }}</p>
+
+      <div class="monitor-chart-box">
+        <TrendChart
+          :points="points"
+          :label="labels[submitted?.code ?? ''] ?? ''"
+          :unit="metricUnits[submitted?.code ?? ''] ?? ''"
+          :gap-seconds="90"
+        />
+      </div>
+
+      <el-table v-loading="historyLoading" :data="records" empty-text="暂无采集记录">
+        <el-table-column label="采集时间" min-width="180">
+          <template #default="{ row }">
+            <span class="mono-cell">{{ display(row.collectedAt) }}</span>
+          </template>
+        </el-table-column>
+        <el-table-column label="数值" min-width="120">
+          <template #default="{ row }">
+            <span class="mono-cell value-strong">{{ display(row.value) }}</span>
+          </template>
+        </el-table-column>
+        <el-table-column prop="unit" label="单位" min-width="96" />
+        <el-table-column label="质量" min-width="100">
+          <template #default="{ row }">
+            <el-tag :type="tone(row.quality)">{{ display(row.quality) }}</el-tag>
+          </template>
+        </el-table-column>
+      </el-table>
+
+      <div class="pagination">
+        <el-pagination
+          v-model:current-page="current"
+          v-model:page-size="size"
+          :page-sizes="[10, 20, 50, 100]"
+          :total="total"
+          layout="total, sizes, prev, pager, next"
+          @current-change="loadHistory"
+          @size-change="current = 1; loadHistory()"
+        />
+      </div>
+    </section>
+  </div>
 </template>
+
+<style scoped>
+.monitor-view {
+  display: grid;
+  gap: 18px;
+}
+
+.monitor-device-meta {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.monitor-sim-badge {
+  display: inline-flex;
+  align-items: center;
+  height: 24px;
+  padding: 0 10px;
+  border-radius: 999px;
+  background: var(--ds-accent-teal-soft);
+  color: var(--ds-accent-teal);
+  font-size: 12px;
+  font-weight: 500;
+}
+
+.monitor-updated {
+  font-family: var(--ds-font-mono);
+  font-size: 12px;
+  color: var(--ds-ink-tertiary);
+}
+
+.monitor-device-bar {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.monitor-device-select {
+  width: 260px;
+}
+
+.monitor-kpi-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+  gap: 12px;
+}
+
+.monitor-kpi-card {
+  position: relative;
+  overflow: hidden;
+  text-align: left;
+  padding: 16px 18px;
+  border-radius: 12px;
+  border: 1px solid var(--ds-hairline);
+  background: var(--ds-surface);
+  display: grid;
+  gap: 10px;
+  cursor: pointer;
+  transition: border-color 0.15s ease, box-shadow 0.15s ease, background-color 0.15s ease;
+}
+
+.monitor-kpi-card:hover {
+  border-color: var(--ds-ink-tertiary);
+  box-shadow: var(--ds-shadow-sm);
+}
+
+.monitor-kpi-card.active {
+  border-color: var(--ds-accent-teal-border);
+  background: radial-gradient(circle at 96% 4%, rgba(50, 184, 198, 0.12), transparent 52%), var(--ds-surface);
+  box-shadow: var(--ds-shadow-sm);
+}
+
+.kpi-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.kpi-label {
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--ds-ink-secondary);
+}
+
+.kpi-value-row {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+}
+
+.kpi-value-row strong {
+  font-family: var(--ds-font-mono);
+  font-size: 28px;
+  font-weight: 500;
+  line-height: 1.1;
+  letter-spacing: -0.02em;
+  font-variant-numeric: tabular-nums;
+  color: var(--ds-ink-primary);
+}
+
+.kpi-value-row span {
+  font-family: var(--ds-font-mono);
+  font-size: 12.5px;
+  color: var(--ds-ink-tertiary);
+}
+
+.kpi-time {
+  margin: 0;
+  font-family: var(--ds-font-mono);
+  font-size: 11.5px;
+  color: var(--ds-ink-tertiary);
+  font-variant-numeric: tabular-nums;
+}
+
+.monitor-history-filters {
+  margin-bottom: 14px;
+}
+
+.monitor-chart-box {
+  margin-bottom: 16px;
+  padding: 12px 14px;
+  border-radius: 12px;
+  border: 1px solid var(--ds-hairline-soft);
+  background: var(--ds-canvas);
+}
+
+.mono-cell {
+  font-family: var(--ds-font-mono);
+  font-variant-numeric: tabular-nums;
+  font-size: 13px;
+  color: var(--ds-ink-secondary);
+}
+
+.value-strong {
+  color: var(--ds-ink-primary);
+  font-weight: 500;
+}
+
+@media (max-width: 720px) {
+  .monitor-device-select {
+    width: 100%;
+  }
+}
+</style>

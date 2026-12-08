@@ -4,6 +4,7 @@ import {
   ElButton, ElConfigProvider, ElDialog, ElDrawer, ElLoading, ElOption, ElPagination, ElSelect, ElTable, ElTableColumn, ElTag,
 } from 'element-plus'
 import 'element-plus/dist/index.css'
+import './styles/design-tokens.css'
 import App from './App.vue'
 import router from './router'
 import { useSession } from './stores/session'
