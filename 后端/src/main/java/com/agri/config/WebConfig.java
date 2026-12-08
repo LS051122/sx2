@@ -27,7 +27,7 @@ public class WebConfig implements WebMvcConfigurer {
     public void addInterceptors(InterceptorRegistry registry) {
         registry.addInterceptor(sessions).addPathPatterns("/api/**")
                 .excludePathPatterns("/api/health", "/api/auth/captcha", "/api/auth/login",
-                        "/api/public/traces/{traceCode}");
+                        "/api/public/traces/{traceCode}", "/api/gateway/**");
     }
 
     @Override

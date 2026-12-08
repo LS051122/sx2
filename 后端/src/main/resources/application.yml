@@ -15,7 +15,7 @@ spring:
       adjust-dates-to-context-time-zone: false
   sql:
     init:
-      schema-locations: classpath:db/module3.sql
+      schema-locations: classpath:db/module3.sql,classpath:db/iot.sql
 
 mybatis-plus:
   configuration:
@@ -25,6 +25,9 @@ mybatis-plus:
       id-type: auto
 
 app:
+  iot:
+    simulator: ${APP_IOT_SIMULATOR:false}
+    gateway-token: ${APP_IOT_GATEWAY_TOKEN:}
   auth:
     jwt-secret: ${APP_JWT_SECRET:}
     admin-username: ${APP_ADMIN_USERNAME:admin}

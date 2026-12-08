@@ -167,7 +167,7 @@ public class TraceService {
         }
         List<Long> devices = linkIds(id, "agri_trace_device", "device_id");
         deviceLookup.requireDevicesOnPlot(devices, plotId);
-        String environment = devices.isEmpty() ? "暂无关联的环境设备记录" : "已关联 " + devices.size() + " 个地块监测设备";
+        String environment = environmentSummary(devices, (LocalDate) harvest.get("harvestDate"));
         var snapshot = args("traceCode", trace.get("traceCode"), "productName", harvest.get("productName"),
                 "batchNo", harvest.get("batchNo"), "origin", plot.get("location"), "harvestDate", harvest.get("harvestDate"),
                 "yieldKg", harvest.get("yieldKg"), "farmRecords", farmRecords.stream().map(TraceService::farmLabel).toList(),
@@ -175,6 +175,25 @@ public class TraceService {
         db.write("UPDATE agri_trace SET status='PUBLISHED',snapshot=:snapshot WHERE id=:id",
                 args("id", id, "snapshot", serialize(snapshot)));
         db.audit(actor.id(), "trace:publish", "trace", id);
+    }
+
+    private String environmentSummary(List<Long> devices, LocalDate harvestDay) {
+        if (devices.isEmpty()) {
+            return "暂无关联的环境设备记录";
+        }
+        var metrics = db.rows("""
+                SELECT metric_code,unit,AVG(metric_value) AS average_value,COUNT(*) AS sample_count
+                FROM device_metric WHERE device_id IN (:ids) AND quality='VALID' AND collected_at>=:start AND collected_at<:end
+                GROUP BY metric_code,unit ORDER BY metric_code,unit
+                """, args("ids", devices, "start", harvestDay.atStartOfDay(), "end", harvestDay.plusDays(1).atStartOfDay()));
+        if (metrics.isEmpty()) {
+            return "已关联 " + devices.size() + " 个地块监测设备，采收当日暂无有效环境数据";
+        }
+        return "采收当日有效数据均值：" + String.join("；", metrics.stream().map(metric -> {
+            var code = IoTModels.MetricCode.valueOf((String) metric.get("metricCode"));
+            var avg = ((BigDecimal) metric.get("averageValue")).setScale(2, java.math.RoundingMode.HALF_UP).stripTrailingZeros();
+            return code.label + " " + avg.toPlainString() + " " + metric.get("unit") + "（" + metric.get("sampleCount") + " 个样本）";
+        }).toList());
     }
 
     @Transactional

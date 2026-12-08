@@ -1,12 +1,15 @@
 package com.agri;
 
 import com.agri.mapper.AgriStore;
+import com.agri.service.ControlService;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import java.time.Instant;
+import java.io.ByteArrayInputStream;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import org.apache.poi.xssf.usermodel.XSSFWorkbook;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
@@ -19,7 +22,8 @@ import static com.agri.mapper.AgriStore.args;
 import static org.junit.jupiter.api.Assertions.*;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
 
-@SpringBootTest(properties = {"app.auth.admin-password=Module3-Test-Only9", "app.auth.admin-username=admin"})
+@SpringBootTest(properties = {"app.auth.admin-password=Module3-Test-Only9", "app.auth.admin-username=admin",
+        "app.iot.gateway-token=test-gateway-token"})
 @AutoConfigureMockMvc
 @ActiveProfiles("local")
 class Module3ApiTest {
@@ -27,6 +31,7 @@ class Module3ApiTest {
     @Autowired private MockMvc mvc;
     @Autowired private ObjectMapper json;
     @Autowired private AgriStore db;
+    @Autowired private ControlService controls;
 
     @Test
     void acceptsOneCaptchaAndRevokesAllSessionsAfterChangingPassword() throws Exception {
@@ -157,7 +162,7 @@ class Module3ApiTest {
                 "testReportUrl", "https://example.org/report.pdf", "description", "内部说明");
         var blockedDevice = args("harvestId", harvest, "taskIds", List.of(task), "deviceIds", List.of(99999),
                 "testReportUrl", "https://example.org/report.pdf", "description", "内部说明");
-        call(post("/api/traces"), farmer, blockedDevice, 409);
+        call(post("/api/traces"), farmer, blockedDevice, 400);
         long id = call(post("/api/traces"), farmer, trace, 200).asLong();
         String code = call(get("/api/traces/{id}", id), farmer, null, 200).path("traceCode").asText();
         call(get("/api/public/traces/{code}", code), null, null, 404);
@@ -173,21 +178,149 @@ class Module3ApiTest {
         call(post("/api/traces/{id}/revoke", id), admin, args("reason", "验收撤下"), 200);
         call(get("/api/public/traces/{code}", code), null, null, 404);
 
-        db.write("CREATE TABLE device (id BIGINT PRIMARY KEY, plot_id BIGINT NOT NULL)", Map.of());
-        try {
-            long devicePlot = createPlot(admin, farmerId, "设备引用地块");
-            db.write("INSERT INTO device(id,plot_id) VALUES(10,:plot),(11,:other)",
-                    args("plot", plot, "other", devicePlot));
-            call(delete("/api/plots/{id}", devicePlot), admin, null, 409);
-            trace.put("deviceIds", List.of(11));
-            call(post("/api/traces"), farmer, trace, 400);
-            trace.put("deviceIds", List.of(10));
-            long linked = call(post("/api/traces"), farmer, trace, 200).asLong();
-            call(post("/api/traces/{id}/publish", linked), admin, null, 200);
-            assertEquals(10, call(get("/api/traces/{id}", linked), admin, null, 200).path("deviceIds").get(0).asInt());
-        } finally {
-            db.write("DROP TABLE device", Map.of());
+        long devicePlot = createPlot(admin, farmerId, "设备引用地块");
+        long local = call(post("/api/devices"), admin, args("code", "TRACE-1", "name", "溯源传感器",
+                "plotId", plot, "type", "SENSOR", "metricCodes", List.of("AIR_TEMP")), 200).asLong();
+        long otherDevice = call(post("/api/devices"), admin, args("code", "TRACE-2", "name", "其他地块设备",
+                "plotId", devicePlot, "type", "PUMP", "metricCodes", List.of()), 200).asLong();
+        call(delete("/api/plots/{id}", devicePlot), admin, null, 409);
+        trace.put("deviceIds", List.of(otherDevice));
+        call(post("/api/traces"), farmer, trace, 400);
+        trace.put("deviceIds", List.of(local));
+        long linked = call(post("/api/traces"), farmer, trace, 200).asLong();
+        call(post("/api/traces/{id}/publish", linked), admin, null, 200);
+        assertEquals(local, call(get("/api/traces/{id}", linked), admin, null, 200).path("deviceIds").get(0).asLong());
+    }
+
+    @Test
+    void ingestsTimeSeriesDeduplicatesAlertsAndExportsOnlyValidSamples() throws Exception {
+        String admin = login("admin", PASSWORD);
+        long keeper = createUser(admin, "sensorfarmer", 3, List.of());
+        long plot = createPlot(admin, keeper, "监测验收地块");
+        long id = call(post("/api/devices"), admin, args("code", "QA-SENSOR", "name", "温湿度传感器",
+                "plotId", plot, "type", "SENSOR", "metricCodes", List.of("AIR_TEMP", "AIR_HUMIDITY")), 200).asLong();
+        call(post("/api/alert-thresholds"), admin, args("plotId", plot, "metricCode", "AIR_TEMP",
+                "upperLimit", 20, "lowerLimit", null, "enabled", true), 200);
+        var now = AgriStore.now().atOffset(AgriStore.CHINA);
+        var start = now.minusSeconds(100);
+        var first = args("metricCode", "AIR_TEMP", "value", 22, "valid", true, "collectedAt", start.toString());
+        var next = args("metricCode", "AIR_TEMP", "value", 24, "valid", true, "collectedAt", now.minusSeconds(90).toString());
+        var bad = args("metricCode", "AIR_TEMP", "value", 300, "valid", true, "collectedAt", now.minusSeconds(80).toString());
+        var edge = args("metricCode", "AIR_TEMP", "value", 27, "valid", true, "collectedAt", now.minusSeconds(75).toString());
+        var readings = args("runStatus", "UNKNOWN", "readings", List.of(first, next, bad, edge));
+        call(post("/api/gateway/devices/QA-SENSOR/telemetry"), null, readings, 401);
+        call(gateway("/api/gateway/devices/QA-SENSOR/telemetry"), null, readings, 200);
+        call(gateway("/api/gateway/devices/QA-SENSOR/telemetry"), null, readings, 200);
+        assertEquals(27, call(get("/api/devices/{id}/metrics/latest", id), admin, null, 200).get(0).path("value").asInt());
+        var history = call(get("/api/devices/{id}/metrics/history", id).param("metricCode", "AIR_TEMP")
+                .param("startTime", start.toString()).param("endTime", now.minusSeconds(75).toString()), admin, null, 200);
+        assertEquals(3, history.path("total").asInt());
+        assertEquals(22, history.path("records").get(0).path("value").asInt());
+        assertTrue(history.path("records").get(2).path("value").isNull());
+        call(get("/api/devices/{id}/metrics/history", id).param("metricCode", "AIR_TEMP")
+                .param("startTime", now.minusDays(40).toString()).param("endTime", now.toString()), admin, null, 400);
+
+        var reportQuery = get("/api/reports/environment").param("plotId", Long.toString(plot))
+                .param("startTime", start.toString()).param("endTime", now.minusSeconds(75).toString());
+        var report = call(reportQuery, admin, null, 200).path("records");
+        assertEquals(2, report.size());
+        assertEquals(0, report.get(0).path("count").asInt());
+        assertTrue(report.get(0).path("avg").isNull());
+        assertEquals(2, report.get(1).path("count").asInt());
+        assertEquals(23, report.get(1).path("avg").asInt());
+        var trends = call(get("/api/dashboard/trends").param("plotId", Long.toString(plot)).param("metricCode", "AIR_TEMP")
+                .param("startTime", start.toString()).param("endTime", now.minusSeconds(75).toString()), admin, null, 200);
+        assertTrue(trends.size() > 0);
+        assertTrue(trends.findValues("value").stream().anyMatch(point -> point.asDouble() >= 22));
+        var file = mvc.perform(get("/api/reports/environment/export").header("Authorization", "Bearer " + admin)
+                .param("plotId", Long.toString(plot)).param("startTime", start.toString())
+                .param("endTime", now.minusSeconds(75).toString())).andReturn().getResponse();
+        assertEquals(200, file.getStatus());
+        assertEquals("attachment; filename=environment.xlsx", file.getHeader("Content-Disposition"));
+        try (var workbook = new XSSFWorkbook(new ByteArrayInputStream(file.getContentAsByteArray()))) {
+            assertEquals(23, workbook.getSheetAt(0).getRow(2).getCell(7).getNumericCellValue());
         }
+        String stranger = login("sensorfarmer", PASSWORD);
+        assertEquals(1, call(get("/api/dashboard/summary"), stranger, null, 200).path("onlineDevices").asInt());
+        call(get("/api/screen/summary"), stranger, null, 403);
+        long regulator = createUser(admin, "sensorviewer", 4, List.of());
+        assertTrue(regulator > 0);
+        String viewer = login("sensorviewer", PASSWORD);
+        call(get("/api/devices/{id}", id), viewer, null, 403);
+        assertEquals(0, call(get("/api/screen/summary"), viewer, null, 200).path("onlineDevices").asInt());
+
+        var alerts = call(get("/api/alerts").param("plotId", Long.toString(plot)), admin, null, 200).path("records");
+        long event = alerts.findValues("type").stream().filter(type -> "ENV_LIMIT".equals(type.asText())).count();
+        assertEquals(1, event);
+        long alertId = 0;
+        for (var alert : alerts) {
+            if ("ENV_LIMIT".equals(alert.path("type").asText())) alertId = alert.path("id").asLong();
+        }
+        assertTrue(alertId > 0);
+        call(post("/api/alerts/{id}/archive", alertId), admin, null, 409);
+        call(post("/api/alerts/{id}/acknowledge", alertId), admin, null, 200);
+        call(post("/api/alerts/{id}/resolve", alertId), admin, args("reason", "检查通风"), 200);
+        call(post("/api/alerts/{id}/archive", alertId), admin, null, 200);
+        var persistent = args("metricCode", "AIR_TEMP", "value", 26, "valid", true, "collectedAt", now.minusSeconds(70));
+        call(gateway("/api/gateway/devices/QA-SENSOR/telemetry"), null,
+                args("runStatus", "UNKNOWN", "readings", List.of(persistent)), 200);
+        assertEquals(2, call(get("/api/alerts").param("plotId", Long.toString(plot)), admin, null, 200).path("total").asInt());
+        var recovery = args("metricCode", "AIR_TEMP", "value", 19, "valid", true, "collectedAt", now.minusSeconds(65));
+        var recurrence = args("metricCode", "AIR_TEMP", "value", 26, "valid", true, "collectedAt", now.minusSeconds(60));
+        call(gateway("/api/gateway/devices/QA-SENSOR/telemetry"), null,
+                args("runStatus", "UNKNOWN", "readings", List.of(recovery, recurrence)), 200);
+        assertEquals(3, call(get("/api/alerts").param("plotId", Long.toString(plot)), admin, null, 200).path("total").asInt());
+        assertEquals(3, db.count("SELECT COUNT(*) FROM alert_action WHERE alert_id=:id", args("id", alertId)));
+        call(delete("/api/devices/{id}", id), admin, null, 409);
+    }
+
+    @Test
+    void handlesCommandReceiptsSafetyInterlocksBatchRetriesAndTimeouts() throws Exception {
+        String admin = login("admin", PASSWORD);
+        long keeper = createUser(admin, "controlfarmer", 3, List.of());
+        long plot = createPlot(admin, keeper, "远控验收地块");
+        long id = call(post("/api/devices"), admin, args("code", "QA-PUMP", "name", "灌溉水泵",
+                "plotId", plot, "type", "PUMP", "metricCodes", List.of()), 200).asLong();
+        long unconnected = call(post("/api/devices"), admin, args("code", "QA-OFFLINE", "name", "离线水泵",
+                "plotId", plot, "type", "PUMP", "metricCodes", List.of()), 200).asLong();
+        var request = args("requestId", UUID.randomUUID(), "action", "START");
+        call(post("/api/devices/{id}/control", id), admin, request, 409);
+        var heartbeat = args("runStatus", "STOPPED", "readings", List.of());
+        call(gateway("/api/gateway/devices/QA-PUMP/telemetry"), null, heartbeat, 200);
+        call(put("/api/devices/{id}/lock", id), admin, args("locked", true, "reason", "检修"), 200);
+        call(post("/api/devices/{id}/control", id), admin, request, 409);
+        call(put("/api/devices/{id}/lock", id), admin, args("locked", false, "reason", "检修完成"), 200);
+        var pending = call(post("/api/devices/{id}/control", id), admin, request, 200);
+        long command = pending.path("id").asLong();
+        assertEquals("PENDING", pending.path("status").asText());
+        assertEquals(command, call(post("/api/devices/{id}/control", id), admin, request, 200).path("id").asLong());
+        call(post("/api/devices/{id}/control", id), admin, args("requestId", request.get("requestId"), "action", "STOP"), 409);
+        assertEquals(command, call(gateway("/api/gateway/devices/QA-PUMP/commands/claim"), null, null, 200).get(0).path("id").asLong());
+        assertEquals(0, call(gateway("/api/gateway/devices/QA-PUMP/commands/claim"), null, null, 200).size());
+        call(gateway("/api/gateway/devices/QA-PUMP/commands/" + command + "/receipt"), null, args("success", true), 200);
+        assertEquals("SUCCESS", call(get("/api/control-commands/{id}", command), admin, null, 200).path("status").asText());
+        assertEquals("RUNNING", call(get("/api/devices/{id}", id), admin, null, 200).path("runStatus").asText());
+        var batchInput = args("deviceIds", List.of(id, unconnected), "action", "STOP", "requestId", UUID.randomUUID());
+        var batch = call(post("/api/device-controls/batch"), admin, batchInput, 200);
+        long stop = batch.path("results").get(0).path("commandId").asLong();
+        assertTrue(batch.path("results").get(0).path("accepted").asBoolean());
+        assertFalse(batch.path("results").get(1).path("accepted").asBoolean());
+        assertEquals(batch, call(post("/api/device-controls/batch"), admin, batchInput, 200));
+        call(gateway("/api/gateway/devices/QA-PUMP/commands/claim"), null, null, 200);
+        call(gateway("/api/gateway/devices/QA-PUMP/commands/" + stop + "/receipt"), null,
+                args("success", false, "reason", "设备拒绝停止"), 200);
+        assertEquals("FAILED", call(get("/api/control-commands/{id}", stop), admin, null, 200).path("status").asText());
+        long overdue = call(post("/api/devices/{id}/control", id), admin,
+                args("requestId", UUID.randomUUID(), "action", "STOP"), 200).path("id").asLong();
+        db.write("UPDATE control_command SET created_at=:before WHERE id=:id", args("id", overdue, "before", AgriStore.now().minusSeconds(31)));
+        controls.expire();
+        assertEquals("TIMEOUT", call(get("/api/control-commands/{id}", overdue), admin, null, 200).path("status").asText());
+        call(gateway("/api/gateway/devices/QA-PUMP/commands/" + overdue + "/receipt"), null, args("success", true), 409);
+        assertEquals(3, call(get("/api/control-commands").param("deviceId", Long.toString(id)), admin, null, 200).path("total").asInt());
+    }
+
+    private static MockHttpServletRequestBuilder gateway(String path) {
+        return post(path).header("X-Gateway-Token", "test-gateway-token");
     }
 
     private String login(String username, String password) throws Exception {
