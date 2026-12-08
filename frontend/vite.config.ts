@@ -1,4 +1,3 @@
-import { Agent } from 'node:http'
 import { defineConfig } from 'vite'
 import vue from '@vitejs/plugin-vue'
 
@@ -11,8 +10,6 @@ export default defineConfig({
       '/api': {
         target: 'http://localhost:8080',
         changeOrigin: true,
-        agent: new Agent({ family: 4 }),
-        xfwd: true,
       },
     },
   },
