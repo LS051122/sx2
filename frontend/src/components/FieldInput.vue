@@ -20,7 +20,7 @@ const choices = computed(() => {
 <template>
   <el-select v-if="field.type === 'select' || field.type === 'boolean'" v-model="model" :aria-label="field.label"
     :placeholder="field.label" :multiple="field.multiple" :disabled="disabled" :clearable="field.type !== 'boolean'"
-    filterable collapse-tags collapse-tags-tooltip>
+    popper-class="ds-select-popper" filterable collapse-tags collapse-tags-tooltip>
     <el-option v-for="option in choices" :key="String(option.value)" :label="option.label" :value="option.value" />
   </el-select>
   <textarea v-else-if="field.type === 'textarea'" v-model="textValue" :aria-label="field.label"

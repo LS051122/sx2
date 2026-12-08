@@ -297,38 +297,41 @@ onUnmounted(() => {
   formGeneration++
   clearInterval(poll)
 })
+function isMonoKey(key: string) {
+  return /(code|No|Id|At|Time|Date|id)$/.test(key)
+}
 </script>
 
 <template>
   <header class="page-heading">
     <div><h1>{{ config.title }}</h1><p>{{ config.description }}</p></div>
     <div v-if="!isDetailRoute" class="button-row">
-      <el-button v-for="action in toolbar" :key="action.label" type="primary" :disabled="saving"
+      <el-button v-for="action in toolbar" :key="action.label" :disabled="saving"
         @click="perform(action, {})">{{ action.label }}</el-button>
       <el-button v-if="can(config.create)" type="primary" @click="openEditor()">新增记录</el-button>
     </div>
-    <router-link v-else :to="config.path">返回列表</router-link>
+    <router-link v-else class="rv-pill-link" :to="config.path">← 返回列表</router-link>
   </header>
 
-  <section v-if="!isDetailRoute" class="panel">
-    <form v-if="config.keyword || config.filters?.length" class="filters" @submit.prevent="applyFilters">
-      <input v-if="config.keyword" v-model="keyword" :placeholder="config.keyword" :aria-label="config.keyword" maxlength="100" />
+  <section v-if="!isDetailRoute" class="panel section-card rv-panel">
+    <form v-if="config.keyword || config.filters?.length" class="filters rv-filters" @submit.prevent="applyFilters">
+      <input v-if="config.keyword" v-model="keyword" class="rv-keyword" :placeholder="config.keyword" :aria-label="config.keyword" maxlength="100" />
       <FieldInput v-for="field in config.filters" :key="field.key" v-model="filter[field.key]"
         :field="{ ...field, optional: true }" :options="filterOptions[field.key]" />
-      <el-button native-type="submit" type="primary" plain :loading="loading">查询</el-button>
-      <el-button @click="resetFilters">重置</el-button>
+      <el-button native-type="submit" :loading="loading">查询</el-button>
+      <el-button link @click="resetFilters">重置</el-button>
     </form>
     <p v-if="filterError" class="status-message" role="status">筛选选项加载失败。{{ filterError }}</p>
     <div v-if="error" class="status-message error" role="alert">
       {{ error }} <el-button link type="primary" @click="load()">重试</el-button>
     </div>
-    <el-table v-loading="loading" :data="rows" row-key="id" empty-text="暂无符合条件的记录" stripe>
+    <el-table v-loading="loading" :data="rows" row-key="id" empty-text="暂无符合条件的记录">
       <el-table-column v-for="column in config.columns" :key="column.key" :label="column.label" min-width="108" show-overflow-tooltip>
         <template #default="{ row }">
           <el-tag v-if="column.badge" :type="tone(row[column.key])" effect="light" disable-transitions>
             {{ format(row, column) }}
           </el-tag>
-          <span v-else>{{ format(row, column) }}</span>
+          <span v-else :class="{ 'rv-mono': isMonoKey(column.key) }">{{ format(row, column) }}</span>
           <el-tag v-if="config.path === '/devices' && column.key === 'code' && String(row.code).toUpperCase().startsWith('SIM-')"
             class="sim-label" size="small" type="info" effect="plain">模拟</el-tag>
         </template>
@@ -356,7 +359,7 @@ onUnmounted(() => {
       <template v-if="detail">
         <dl class="details">
           <div v-for="column in detailFields" :key="column.key">
-            <dt>{{ column.label }}</dt><dd>{{ format(detail, column) }}</dd>
+            <dt>{{ column.label }}</dt><dd :class="{ 'rv-mono': isMonoKey(column.key) }">{{ format(detail, column) }}</dd>
           </div>
         </dl>
         <div class="button-row">
@@ -364,7 +367,7 @@ onUnmounted(() => {
           <el-button v-for="action in actions(detail)" :key="action.label" :disabled="saving" @click="perform(action, detail)">
             {{ action.label }}
           </el-button>
-          <router-link v-if="config.path === '/devices' && session.allows('device:read')" :to="`/monitor?deviceId=${detail.id}`">查看监测</router-link>
+          <router-link v-if="config.path === '/devices' && session.allows('device:read')" class="rv-pill-link" :to="`/monitor?deviceId=${detail.id}`">查看监测 ↗</router-link>
         </div>
         <TraceShare v-if="config.path === '/traces' && detail.status === 'PUBLISHED'" :code="String(detail.traceCode)" />
       </template>
@@ -389,12 +392,12 @@ onUnmounted(() => {
   <el-dialog v-model="resultOpen" :title="resultType === 'batch' ? '批量受理结果' : '控制命令结果'" width="min(620px, 94vw)">
     <template v-if="result && resultType === 'command'">
       <dl class="details">
-        <div><dt>命令编号</dt><dd>{{ result.id }}</dd></div>
+        <div><dt>命令编号</dt><dd class="rv-mono">{{ result.id }}</dd></div>
         <div><dt>当前状态</dt><dd><el-tag :type="tone(result.status)">{{ display(result.status) }}</el-tag></dd></div>
         <div><dt>结果说明</dt><dd>{{ result.reason || (result.status === 'PENDING' ? '正在等待设备回执' : '—') }}</dd></div>
       </dl>
       <p v-if="commandError" class="status-message error" role="alert">{{ commandError }}</p>
-      <router-link to="/control-commands">查看命令记录</router-link>
+      <router-link class="rv-pill-link rv-result-link" to="/control-commands">查看命令记录 →</router-link>
     </template>
     <template v-else-if="result">
       <el-table :data="result.results" empty-text="暂无结果">
@@ -403,7 +406,61 @@ onUnmounted(() => {
         <el-table-column prop="commandId" label="命令编号" />
         <el-table-column prop="message" label="说明" min-width="170" />
       </el-table>
-      <router-link to="/control-commands">查看命令记录</router-link>
+      <router-link class="rv-pill-link rv-result-link" to="/control-commands">查看命令记录 →</router-link>
     </template>
   </el-dialog>
 </template>
+
+
+<style scoped>
+.rv-panel {
+  display: grid;
+  gap: 14px;
+}
+
+.rv-filters {
+  padding: 10px 12px;
+  border-radius: 14px;
+  border: 1px solid var(--ds-hairline-soft);
+  background: var(--ds-canvas);
+}
+
+.rv-keyword {
+  min-width: 220px;
+}
+
+.rv-mono {
+  font-family: var(--ds-font-mono);
+  font-variant-numeric: tabular-nums;
+  font-size: 13px;
+  color: var(--ds-ink-secondary);
+}
+
+.rv-pill-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 32px;
+  padding: 0 14px;
+  border-radius: 999px;
+  border: 1px solid var(--ds-hairline);
+  background: var(--ds-surface);
+  color: var(--ds-ink-primary);
+  font-size: 13px;
+  font-weight: 500;
+  transition: background-color 0.15s ease, border-color 0.15s ease;
+}
+
+.rv-pill-link:hover {
+  background: var(--ds-surface-muted);
+  border-color: var(--ds-ink-tertiary);
+}
+
+.rv-result-link {
+  margin-top: 14px;
+}
+
+.sim-label {
+  margin-left: 6px;
+}
+</style>
