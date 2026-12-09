@@ -7,7 +7,7 @@
 | 目录 | 内容 |
 | --- | --- |
 | `frontend/` | Vue 3 / Vite 前端工程 |
-| `后端/` | Spring Boot 后端工程 |
+| `backend/` | Spring Boot 后端工程 |
 | `doc/` | 需求与接口契约、工程化协作规范及验收记录 |
 
 ## 功能入口
@@ -37,7 +37,7 @@ npm --prefix frontend run dev
 在仓库根目录执行以下命令。先用 `mvn -v` 确认 Maven 使用的是 JDK 17。
 
 ```powershell
-mvn -f '后端/pom.xml' spring-boot:run
+mvn -f 'backend/pom.xml' spring-boot:run
 ```
 
 默认启用 `local` 配置，以 H2 内存数据库验证后端能独立启动。访问 `http://localhost:8080/api/health`，数据库可连接时 HTTP 状态为 200，响应示例如下。
@@ -50,7 +50,7 @@ mvn -f '后端/pom.xml' spring-boot:run
 
 ## 连接 MySQL 8.0
 
-在 MySQL 中创建使用 `utf8mb4` 的 `smart_agri` 数据库。新库按顺序执行 [基础与农业业务 SQL](后端/src/main/resources/db/module3.sql) 和 [设备、告警与报表 SQL](后端/src/main/resources/db/iot.sql)，或在具有建表权限的初始化会话中设置 `DB_INIT_MODE=always` 并启动一次。初始化后恢复默认的 `never`，以保留后续调整的角色授权。
+在 MySQL 中创建使用 `utf8mb4` 的 `smart_agri` 数据库。新库按顺序执行 [基础与农业业务 SQL](backend/src/main/resources/db/module3.sql) 和 [设备、告警与报表 SQL](backend/src/main/resources/db/iot.sql)，或在具有建表权限的初始化会话中设置 `DB_INIT_MODE=always` 并启动一次。初始化后恢复默认的 `never`，以保留后续调整的角色授权。
 
 已部署模块三且已有数据的库，升级时在原库执行一次 `iot.sql`，再启用新后端。若同库已有来自独立设备实现的 `device` 表，先核对新脚本中的表结构，再按实际结构迁移设备数据。
 
@@ -58,7 +58,7 @@ mvn -f '后端/pom.xml' spring-boot:run
 $env:DB_USERNAME = '你的数据库账号'
 $env:DB_PASSWORD = '你的数据库密码'
 $env:SPRING_PROFILES_ACTIVE = 'mysql'
-mvn -f '后端/pom.xml' spring-boot:run
+mvn -f 'backend/pom.xml' spring-boot:run
 ```
 
 默认连接 `localhost:3306/smart_agri`。可通过 `DB_URL` 指定其他连接地址，通过 `SERVER_PORT` 覆盖默认的 8080 端口。账号和密码由环境变量提供。
@@ -76,7 +76,7 @@ mvn -f '后端/pom.xml' spring-boot:run
 ```powershell
 $env:APP_ADMIN_USERNAME = 'admin'
 $env:APP_ADMIN_PASSWORD = Read-Host '设置初始管理员密码（8 至 64 字符）' -MaskInput
-mvn -f '后端/pom.xml' spring-boot:run
+mvn -f 'backend/pom.xml' spring-boot:run
 ```
 
 本地模式使用内存数据库，重启后需要重新初始化。MySQL 模式保存账号和业务数据。部署时可为 `APP_JWT_SECRET` 提供随机生成的长密钥（至少 32 字节），使各应用实例能验证同一套会话。缺省时使用进程内临时密钥，应用重启后需要重新登录。
@@ -111,10 +111,10 @@ mvn -f '后端/pom.xml' spring-boot:run
 ## 构建与目录
 
 ```powershell
-mvn -f '后端/pom.xml' verify
+mvn -f 'backend/pom.xml' verify
 npm --prefix frontend ci
 npm --prefix frontend run build
-java -jar '后端/target/smart-agri-backend-0.1.0-SNAPSHOT.jar'
+java -jar 'backend/target/smart-agri-backend-0.1.0-SNAPSHOT.jar'
 ```
 
 部署前端时，将 `frontend/dist` 发布到静态站点，将 `/api/*` 转发到后端，并将其他前端路由回退到 `index.html`，使管理页和扫码链接可以直接打开。
@@ -127,7 +127,7 @@ java -jar '后端/target/smart-agri-backend-0.1.0-SNAPSHOT.jar'
 | 独立 MySQL 8.0.46 | 新建数据库初始化成功，同一套 9 项接口测试通过。 |
 | Edge、前后端联调 | 验证登录、设备建档、环境监测、模拟启停、告警处置、XLSX 下载、地块点位、二维码及游客公开溯源。 |
 
-Java 源码位于 `后端/src/main/java/com/agri`。
+Java 源码位于 `backend/src/main/java/com/agri`。
 
 | 目录 | 职责 |
 | --- | --- |
@@ -137,6 +137,6 @@ Java 源码位于 `后端/src/main/java/com/agri`。
 | `common` | 通用响应结构 |
 | `config` | Web 和跨域配置 |
 
-应用配置位于 `后端/src/main/resources`，自动检查位于 `后端/src/test/java`。
+应用配置位于 `backend/src/main/resources`，自动检查位于 `backend/src/test/java`。
 
 开发约定见 [模块二工程化与版本协作规范](doc/模块二-工程化与版本协作规范.md) 和 [后端分支协作说明](doc/module2-git-workflow.md)。
